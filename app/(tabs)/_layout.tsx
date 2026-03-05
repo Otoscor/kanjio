@@ -1,67 +1,82 @@
+import { KanjiHeader } from '@/components/KanjiHeader';
+import { colors, iconSize } from '@/lib/theme';
+import { useProgressStore } from '@/stores/progressStore';
+import { Tabs } from 'expo-router';
+import { BookOpen, Languages, User } from 'lucide-react-native';
 import React from 'react';
-import { SymbolView } from 'expo-symbols';
-import { Link, Tabs } from 'expo-router';
-import { Platform, Pressable } from 'react-native';
-
-import Colors from '@/constants/Colors';
-import { useColorScheme } from '@/components/useColorScheme';
-import { useClientOnlyValue } from '@/components/useClientOnlyValue';
 
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
+  // Optimized: compute directly in selector to avoid calling function on every render
+  const dueCount = useProgressStore((s) => s.getDueCards().length);
 
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme].tint,
-        // Disable the static render of the header on web
-        // to prevent a hydration error in React Navigation v6.
-        headerShown: useClientOnlyValue(false, true),
-      }}>
+        tabBarActiveTintColor: colors.tabActive,
+        tabBarInactiveTintColor: colors.tabInactive,
+        tabBarStyle: {
+          backgroundColor: colors.tabBarBg,
+          borderTopColor: colors.divider,
+          borderTopWidth: 1,
+          paddingTop: 8,
+          paddingBottom: 8,
+        },
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: '500',
+        },
+        headerStyle: {
+          backgroundColor: colors.backgroundSecondary,
+        },
+        headerTintColor: colors.text,
+        headerShadowVisible: false,
+      }}
+    >
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Tab One',
-          tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{
-                ios: 'chevron.left.forwardslash.chevron.right',
-                android: 'code',
-                web: 'code',
-              }}
-              tintColor={color}
-              size={28}
+          title: '한자',
+          header: () => <KanjiHeader />,
+          tabBarIcon: ({ color, focused }) => (
+            <Languages
+              size={iconSize.tabBar}
+              color={color}
+              strokeWidth={focused ? 2 : 1.5}
             />
-          ),
-          headerRight: () => (
-            <Link href="/modal" asChild>
-              <Pressable style={{ marginRight: 15 }}>
-                {({ pressed }) => (
-                  <SymbolView
-                    name={{ ios: 'info.circle', android: 'info', web: 'info' }}
-                    size={25}
-                    tintColor={Colors[colorScheme].text}
-                    style={{ opacity: pressed ? 0.5 : 1 }}
-                  />
-                )}
-              </Pressable>
-            </Link>
           ),
         }}
       />
       <Tabs.Screen
-        name="two"
+        name="review"
         options={{
-          title: 'Tab Two',
-          tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{
-                ios: 'chevron.left.forwardslash.chevron.right',
-                android: 'code',
-                web: 'code',
-              }}
-              tintColor={color}
-              size={28}
+          title: '복습',
+          headerTitle: '오늘의 복습',
+          tabBarBadge: dueCount > 0 ? dueCount : undefined,
+          tabBarBadgeStyle: {
+            backgroundColor: colors.accent,
+            fontSize: 10,
+            minWidth: 18,
+            height: 18,
+          },
+          tabBarIcon: ({ color, focused }) => (
+            <BookOpen
+              size={iconSize.tabBar}
+              color={color}
+              strokeWidth={focused ? 2 : 1.5}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: '마이',
+          headerTitle: '마이페이지',
+          tabBarIcon: ({ color, focused }) => (
+            <User
+              size={iconSize.tabBar}
+              color={color}
+              strokeWidth={focused ? 2 : 1.5}
             />
           ),
         }}
