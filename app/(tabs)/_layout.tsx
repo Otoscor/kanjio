@@ -1,11 +1,13 @@
 import { KanjiHeader } from '@/components/KanjiHeader';
-import { colors, iconSize } from '@/lib/theme';
+import { iconSize } from '@/lib/theme';
+import { useThemeColors } from '@/lib/useThemeColors';
 import { useProgressStore } from '@/stores/progressStore';
 import { Tabs } from 'expo-router';
 import { BookOpen, Languages, User } from 'lucide-react-native';
 import React from 'react';
 
 export default function TabLayout() {
+  const colors = useThemeColors();
   // Optimized: compute directly in selector to avoid calling function on every render
   const dueCount = useProgressStore((s) => s.getDueCards().length);
 

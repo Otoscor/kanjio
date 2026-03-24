@@ -6,7 +6,8 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { ChevronRight } from 'lucide-react-native';
-import { colors, spacing, borderRadius, typography, iconSize } from '@/lib/theme';
+import { spacing, borderRadius, typography, iconSize } from '@/lib/theme';
+import { useThemeColors } from '@/lib/useThemeColors';
 import type { Kanji } from '@/types/kanji';
 
 interface KanjiListItemProps {
@@ -24,40 +25,41 @@ const jlptColors = {
   1: '#EF4444', // red-500
 } as const;
 
-const getJLPTColor = (level: number): string => {
-  return jlptColors[level as keyof typeof jlptColors] ?? colors.textSub;
+const getJLPTColor = (level: number, fallbackColor: string): string => {
+  return jlptColors[level as keyof typeof jlptColors] ?? fallbackColor;
 };
 
 export function KanjiListItem({ kanji, isLearning, onPress }: KanjiListItemProps) {
+  const colors = useThemeColors();
   const statusColor = isLearning ? colors.kanjiLearning.border : colors.kanjiUnlearned.border;
   const statusLabel = isLearning ? '학습중' : '미학습';
-  const jlptColor = getJLPTColor(kanji.jlpt_level);
+  const jlptColor = getJLPTColor(kanji.jlpt_level, colors.textSub);
 
   return (
     <TouchableOpacity
-      style={styles.container}
+      style={[styles.container, { backgroundColor: colors.background, borderBottomColor: colors.divider + '40' }]}
       onPress={onPress}
       activeOpacity={0.7}
     >
       <View style={styles.leftSection}>
-        <View style={[styles.kanjiContainer, { borderColor: statusColor }]}>
-          <Text style={styles.kanjiText}>{kanji.character}</Text>
+        <View style={[styles.kanjiContainer, { borderColor: statusColor, backgroundColor: colors.backgroundSecondary }]}>
+          <Text style={[styles.kanjiText, { color: colors.text }]}>{kanji.character}</Text>
         </View>
         <View style={styles.infoContainer}>
-          <Text style={styles.meaningText} numberOfLines={1}>
+          <Text style={[styles.meaningText, { color: colors.text }]} numberOfLines={1}>
             {kanji.meaning_ko}
           </Text>
           {(kanji.onyomi.length > 0 || kanji.kunyomi.length > 0) && (
             <View style={styles.readingRow}>
               {kanji.onyomi.length > 0 && (
-                <Text style={styles.readingText} numberOfLines={1}>
-                  <Text style={styles.readingLabel}>음독 </Text>
+                <Text style={[styles.readingText, { color: colors.textSub }]} numberOfLines={1}>
+                  <Text style={[styles.readingLabel, { color: colors.accent }]}>음독 </Text>
                   {kanji.onyomi.join('・')}
                 </Text>
               )}
               {kanji.kunyomi.length > 0 && (
-                <Text style={styles.readingText} numberOfLines={1}>
-                  <Text style={styles.readingLabel}>훈독 </Text>
+                <Text style={[styles.readingText, { color: colors.textSub }]} numberOfLines={1}>
+                  <Text style={[styles.readingLabel, { color: colors.accent }]}>훈독 </Text>
                   {kanji.kunyomi.join('・')}
                 </Text>
               )}
@@ -90,9 +92,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
-    backgroundColor: colors.background,
     borderBottomWidth: 1,
-    borderBottomColor: colors.divider + '40',
   },
   leftSection: {
     flexDirection: 'row',
@@ -104,13 +104,11 @@ const styles = StyleSheet.create({
     height: 56,
     borderRadius: borderRadius.md,
     borderWidth: 1.5,
-    backgroundColor: colors.backgroundSecondary,
     justifyContent: 'center',
     alignItems: 'center',
   },
   kanjiText: {
     fontSize: 28,
-    color: colors.text,
   },
   infoContainer: {
     flex: 1,
@@ -118,7 +116,6 @@ const styles = StyleSheet.create({
   },
   meaningText: {
     fontSize: 18,
-    color: colors.text,
     fontWeight: typography.weight.medium,
     marginBottom: 4,
   },
@@ -130,10 +127,8 @@ const styles = StyleSheet.create({
   },
   readingText: {
     fontSize: 14,
-    color: colors.textSub,
   },
   readingLabel: {
-    color: colors.accent,
     fontWeight: typography.weight.medium,
   },
   badgeRow: {

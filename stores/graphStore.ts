@@ -2,9 +2,9 @@
  * Graph Store - Zustand store for graph state management
  */
 
-import { create } from 'zustand';
+import { getKanjiByRadical, getRadicalsForKanji, kanjiMap } from '@/data';
 import type { Kanji, Radical } from '@/types/kanji';
-import { radicalMap, getKanjiByRadical, getRadicalsForKanji, kanjiMap } from '@/data';
+import { create } from 'zustand';
 
 export interface GraphNode {
   id: string;
@@ -41,7 +41,10 @@ interface GraphState {
   addKanjiToGraph: (kanjiChar: string) => void;
   expandNode: (nodeId: string) => void;
   collapseNode: (nodeId: string) => void;
-  updateNodePosition: (nodeId: string, x: number, y: number) => void;
+  // Two-phase collapse: move nodes to parent position, then remove after animation
+  getCollapseTargets: (nodeId: string) => Set<string>;
+  prepareCollapse: (nodeId: string) => void;
+  finishCollapse: (nodeId: string) => void;
   setViewTransform: (scale: number, offsetX: number, offsetY: number) => void;
   resetGraph: () => void;
 }
@@ -95,8 +98,11 @@ const nodesOverlap = (a: GraphNode, b: GraphNode): boolean => {
 };
 
 // Resolve collisions using iterative relaxation
-const resolveCollisions = (nodes: GraphNode[], iterations: number = 50): GraphNode[] => {
+const resolveCollisions = (nodes: GraphNode[], iterations: number = 15): GraphNode[] => {
   const result = nodes.map(n => ({ ...n }));
+
+  // Pre-cache node sizes
+  const sizes = result.map(n => getNodeSize(n.type));
 
   for (let iter = 0; iter < iterations; iter++) {
     let hasCollision = false;
@@ -121,8 +127,8 @@ const resolveCollisions = (nodes: GraphNode[], iterations: number = 50): GraphNo
         }
 
         const dist = Math.sqrt(dx * dx + dy * dy);
-        const sizeA = getNodeSize(a.type);
-        const sizeB = getNodeSize(b.type);
+        const sizeA = sizes[i];
+        const sizeB = sizes[j];
 
         // Calculate minimum required distance
         const minDist = (sizeA.width + sizeB.width) / 2 + NODE_PADDING;
@@ -133,12 +139,14 @@ const resolveCollisions = (nodes: GraphNode[], iterations: number = 50): GraphNo
           const pushX = (dx / dist) * overlap * 0.5;
           const pushY = (dy / dist) * overlap * 0.5;
 
-          // Don't move fixed nodes
+          // Don't move fixed nodes — mutate directly instead of spread
           if (!a.fixed) {
-            result[i] = { ...result[i], x: a.x - pushX, y: a.y - pushY };
+            a.x -= pushX;
+            a.y -= pushY;
           }
           if (!b.fixed) {
-            result[j] = { ...result[j], x: b.x + pushX, y: b.y + pushY };
+            b.x += pushX;
+            b.y += pushY;
           }
         }
       }
@@ -163,7 +171,7 @@ export const useGraphStore = create<GraphState>((set, get) => ({
   initializeWithRadicals: (radicals: Radical[]) => {
     // Arrange radicals in a grid pattern
     const cols = Math.ceil(Math.sqrt(radicals.length));
-    const spacing = 130;
+    const spacing = 320;
     const startX = -(cols * spacing) / 2;
     const startY = -(Math.ceil(radicals.length / cols) * spacing) / 2;
 
@@ -285,9 +293,42 @@ export const useGraphStore = create<GraphState>((set, get) => ({
              !existingEdgeKeys.has(`${e.target}-${e.source}`)
     );
 
-    // Combine all nodes and resolve collisions
+    // Combine all nodes
     const allNodes = [...nodes, ...newNodes];
-    const resolvedNodes = resolveCollisions(allNodes);
+    const newNodeIds = new Set(newNodes.map(n => n.id));
+
+    // Radial repulsion: push existing nodes away from expansion center
+    const expansionRadius = node.type === 'radical' ? 120 : 100;
+    const repulsionRadius = expansionRadius + 80; // influence zone beyond child placement
+    const repulsionStrength = 1.2;
+
+    const pushed = allNodes.map(n => {
+      // Don't push the expanding node itself or newly created children
+      if (n.id === nodeId || newNodeIds.has(n.id)) return n;
+
+      const dx = n.x - node.x;
+      const dy = n.y - node.y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+
+      // Only push nodes within the repulsion zone
+      if (dist < repulsionRadius && dist > 0) {
+        // Stronger push for closer nodes, fades out at repulsionRadius
+        const force = repulsionStrength * (1 - dist / repulsionRadius);
+        const pushDist = expansionRadius * force;
+        const nx = dx / dist;
+        const ny = dy / dist;
+        return { ...n, x: n.x + nx * pushDist, y: n.y + ny * pushDist };
+      }
+      // Nodes at exact center get pushed in a random direction
+      if (dist === 0) {
+        const angle = Math.random() * Math.PI * 2;
+        return { ...n, x: n.x + Math.cos(angle) * expansionRadius, y: n.y + Math.sin(angle) * expansionRadius };
+      }
+      return n;
+    });
+
+    // Resolve remaining collisions
+    const resolvedNodes = resolveCollisions(pushed);
 
     set({
       nodes: resolvedNodes,
@@ -297,44 +338,13 @@ export const useGraphStore = create<GraphState>((set, get) => ({
   },
 
   collapseNode: (nodeId: string) => {
+    // Immediate collapse (no animation) — kept for compatibility
     const { nodes, edges, expandedNodeIds } = get();
     const newExpandedNodeIds = new Set(expandedNodeIds);
     newExpandedNodeIds.delete(nodeId);
 
-    // Find all edges connected to this node
-    const connectedEdges = edges.filter(
-      (e) => e.source === nodeId || e.target === nodeId
-    );
+    const nodesToRemove = get().getCollapseTargets(nodeId);
 
-    // Find nodes that were added by expanding this node (only connected nodes)
-    const connectedNodeIds = new Set(
-      connectedEdges.map((e) => (e.source === nodeId ? e.target : e.source))
-    );
-
-    // Remove nodes that:
-    // 1. Are connected to this node
-    // 2. Are not expanded themselves
-    // 3. Have no other connections (orphaned)
-    const nodesToRemove = new Set<string>();
-    connectedNodeIds.forEach((connectedId) => {
-      // Don't remove if this node is also expanded
-      if (newExpandedNodeIds.has(connectedId)) return;
-
-      // Check if this node has other connections besides the parent
-      const otherConnections = edges.filter(
-        (e) =>
-          (e.source === connectedId || e.target === connectedId) &&
-          e.source !== nodeId &&
-          e.target !== nodeId
-      );
-
-      // Only remove if no other connections
-      if (otherConnections.length === 0) {
-        nodesToRemove.add(connectedId);
-      }
-    });
-
-    // Filter out removed nodes and their edges
     const remainingNodes = nodes.filter((n) => !nodesToRemove.has(n.id));
     const remainingEdges = edges.filter(
       (e) =>
@@ -350,12 +360,55 @@ export const useGraphStore = create<GraphState>((set, get) => ({
     });
   },
 
-  updateNodePosition: (nodeId: string, x: number, y: number) => {
-    set((state) => ({
-      nodes: state.nodes.map((node) =>
-        node.id === nodeId ? { ...node, x, y, vx: 0, vy: 0 } : node
-      ),
-    }));
+  getCollapseTargets: (nodeId: string): Set<string> => {
+    const { edges, expandedNodeIds } = get();
+    const newExpandedNodeIds = new Set(expandedNodeIds);
+    newExpandedNodeIds.delete(nodeId);
+
+    const connectedEdges = edges.filter(
+      (e) => e.source === nodeId || e.target === nodeId
+    );
+    const connectedNodeIds = new Set(
+      connectedEdges.map((e) => (e.source === nodeId ? e.target : e.source))
+    );
+
+    const nodesToRemove = new Set<string>();
+    connectedNodeIds.forEach((connectedId) => {
+      if (newExpandedNodeIds.has(connectedId)) return;
+      const otherConnections = edges.filter(
+        (e) =>
+          (e.source === connectedId || e.target === connectedId) &&
+          e.source !== nodeId &&
+          e.target !== nodeId
+      );
+      if (otherConnections.length === 0) {
+        nodesToRemove.add(connectedId);
+      }
+    });
+    return nodesToRemove;
+  },
+
+  prepareCollapse: (nodeId: string) => {
+    // Move collapsing nodes to parent position (animation handled by withSpring in component)
+    const { nodes } = get();
+    const parentNode = nodes.find(n => n.id === nodeId);
+    if (!parentNode) return;
+
+    const nodesToRemove = get().getCollapseTargets(nodeId);
+
+    const updatedNodes = nodes.map(n => {
+      if (nodesToRemove.has(n.id)) {
+        return { ...n, x: parentNode.x, y: parentNode.y };
+      }
+      return n;
+    });
+
+    set({ nodes: updatedNodes });
+  },
+
+  finishCollapse: (nodeId: string) => {
+    // Actually remove the nodes after animation completes
+    get().collapseNode(nodeId);
   },
 
   setViewTransform: (scale: number, offsetX: number, offsetY: number) => {

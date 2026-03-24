@@ -13,7 +13,8 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { X } from 'lucide-react-native';
-import { colors, typography, spacing, borderRadius } from '@/lib/theme';
+import { typography, spacing, borderRadius } from '@/lib/theme';
+import { useThemeColors } from '@/lib/useThemeColors';
 import { searchKanji, radicals } from '@/data';
 import { useGraphStore } from '@/stores/graphStore';
 
@@ -45,6 +46,7 @@ function useDebouncedValue<T>(value: T, delay: number): T {
 
 export default function SearchScreen() {
   const router = useRouter();
+  const colors = useThemeColors();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedJlptLevel, setSelectedJlptLevel] = useState<number | null>(null);
 
@@ -89,11 +91,11 @@ export default function SearchScreen() {
   };
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, { backgroundColor: colors.background }]}>
       {/* Search Bar */}
-      <View style={styles.searchBarContainer}>
+      <View style={[styles.searchBarContainer, { backgroundColor: colors.background }]}>
         <TextInput
-          style={styles.searchInput}
+          style={[styles.searchInput, { backgroundColor: colors.backgroundSecondary, color: colors.text }]}
           placeholder="한자 또는 뜻 검색..."
           placeholderTextColor={colors.textSub}
           value={searchQuery}
@@ -115,14 +117,16 @@ export default function SearchScreen() {
               key={item.level ?? 'all'}
               style={[
                 styles.filterChip,
-                selectedJlptLevel === item.level && styles.filterChipActive,
+                { backgroundColor: colors.backgroundSecondary },
+                selectedJlptLevel === item.level && [styles.filterChipActive, { backgroundColor: colors.accent }],
               ]}
               onPress={() => setSelectedJlptLevel(item.level)}
             >
               <Text
                 style={[
                   styles.filterChipText,
-                  selectedJlptLevel === item.level && styles.filterChipTextActive,
+                  { color: colors.textSub },
+                  selectedJlptLevel === item.level && [styles.filterChipTextActive, { color: colors.background }],
                 ]}
               >
                 {item.label}
@@ -136,28 +140,30 @@ export default function SearchScreen() {
       <ScrollView style={styles.resultsContainer} showsVerticalScrollIndicator={false}>
         {searchResults.length === 0 && searchQuery.trim().length > 0 && (
           <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>검색 결과가 없습니다</Text>
+            <Text style={[styles.emptyText, { color: colors.textSub }]}>검색 결과가 없습니다</Text>
           </View>
         )}
         {searchResults.map((result, index) => (
           <TouchableOpacity
             key={`${result.type}-${result.character}-${index}`}
-            style={styles.resultItem}
+            style={[styles.resultItem, { borderBottomColor: colors.divider }]}
             onPress={() => handleSearchResultPress(result)}
           >
-            <Text style={styles.resultCharacter}>{result.character}</Text>
+            <Text style={[styles.resultCharacter, { color: colors.text }]}>{result.character}</Text>
             <View style={styles.resultInfo}>
-              <Text style={styles.resultMeaning}>{result.meaning}</Text>
+              <Text style={[styles.resultMeaning, { color: colors.text }]}>{result.meaning}</Text>
               <View
                 style={[
                   styles.resultTypeBadge,
-                  result.type === 'radical' && styles.resultTypeBadgeRadical,
+                  { backgroundColor: colors.kanjiUnlearned.bg },
+                  result.type === 'radical' && [styles.resultTypeBadgeRadical, { backgroundColor: colors.radicalBg }],
                 ]}
               >
                 <Text
                   style={[
                     styles.resultTypeText,
-                    result.type === 'radical' && styles.resultTypeTextRadical,
+                    { color: colors.text },
+                    result.type === 'radical' && [styles.resultTypeTextRadical, { color: colors.text }],
                   ]}
                 >
                   {result.type === 'radical' ? '부수' : '한자'}
@@ -174,23 +180,19 @@ export default function SearchScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: colors.background,
   },
   searchBarContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
-    backgroundColor: colors.background,
   },
   searchInput: {
     flex: 1,
     height: 44,
-    backgroundColor: colors.backgroundSecondary,
     borderRadius: borderRadius.md,
     paddingHorizontal: spacing.md,
     fontSize: typography.size.body,
-    color: colors.text,
   },
   clearButton: {
     position: 'absolute',
@@ -205,19 +207,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: borderRadius.full,
-    backgroundColor: colors.backgroundSecondary,
     marginRight: spacing.sm,
   },
-  filterChipActive: {
-    backgroundColor: colors.accent,
-  },
+  filterChipActive: {},
   filterChipText: {
     fontSize: typography.size.small,
-    color: colors.textSub,
     fontWeight: typography.weight.medium,
   },
   filterChipTextActive: {
-    color: colors.background,
     fontWeight: typography.weight.semibold,
   },
   resultsContainer: {
@@ -230,19 +227,16 @@ const styles = StyleSheet.create({
   },
   emptyText: {
     fontSize: typography.size.body,
-    color: colors.textSub,
   },
   resultItem: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: spacing.md,
     borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
   },
   resultCharacter: {
     fontSize: 32,
     fontWeight: typography.weight.bold,
-    color: colors.text,
     width: 60,
   },
   resultInfo: {
@@ -254,23 +248,16 @@ const styles = StyleSheet.create({
   resultMeaning: {
     flex: 1,
     fontSize: typography.size.body,
-    color: colors.text,
   },
   resultTypeBadge: {
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
     borderRadius: borderRadius.sm,
-    backgroundColor: colors.kanjiUnlearned.bg,
   },
-  resultTypeBadgeRadical: {
-    backgroundColor: colors.radicalBg,
-  },
+  resultTypeBadgeRadical: {},
   resultTypeText: {
     fontSize: typography.size.small,
-    color: colors.text,
     fontWeight: typography.weight.medium,
   },
-  resultTypeTextRadical: {
-    color: colors.text,
-  },
+  resultTypeTextRadical: {},
 });

@@ -39,3 +39,13 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# local env files
+.env.local
+
+# Claude Code
+.claude/
+
+# temp test/verify scripts
+test-supabase.js
+verify-m5.sh

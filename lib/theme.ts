@@ -3,7 +3,10 @@
  * Based on PRD Section 9 - Slate + Teal color scheme, Linear-style UI
  */
 
-export const colors = {
+import type { ThemeMode } from '@/stores/themeStore';
+
+// Dark theme colors
+export const darkColors = {
   // Base colors - Dark theme
   background: '#0F172A', // slate-900
   backgroundSecondary: '#1E293B', // slate-800
@@ -57,6 +60,76 @@ export const colors = {
   white: '#FFFFFF',
   black: '#000000',
 } as const;
+
+// Light theme colors
+export const lightColors = {
+  // Base colors - Light theme
+  background: '#F8FAFC', // slate-50
+  backgroundSecondary: '#E2E8F0', // slate-200
+  text: '#0F172A', // slate-900
+  textSub: '#64748B', // slate-500
+  backgroundSub: '#CBD5E1', // slate-300
+  divider: '#CBD5E1', // slate-300
+
+  // Accent colors (Teal)
+  accent: '#14B8A6', // teal-500
+  accentHover: '#0D9488', // teal-600
+  accentLight: '#CCFBF1', // teal-100
+
+  // Graph node - Radical
+  radicalBg: '#CCFBF1', // teal-100
+  radicalBorder: '#14B8A6', // teal-500
+  radicalText: '#0F172A', // slate-900
+
+  // Graph node - Kanji learning status
+  kanjiUnlearned: {
+    bg: '#E2E8F0', // slate-200
+    border: '#94A3B8', // slate-400
+  },
+  kanjiLearning: {
+    bg: '#FEF3C7', // amber-100
+    border: '#F59E0B', // amber-500
+  },
+  kanjiMastered: {
+    bg: '#D1FAE5', // emerald-100
+    border: '#22C55E', // green-500
+  },
+
+  // Graph edge
+  edgeDefault: '#94A3B8', // slate-400
+  edgeActive: '#14B8A6', // teal-500
+
+  // Tab bar
+  tabActive: '#14B8A6', // teal-500
+  tabInactive: '#64748B', // slate-500
+  tabBarBg: '#E2E8F0', // slate-200
+
+  // Status colors
+  success: '#10B981', // emerald-500
+  successBg: '#D1FAE5', // emerald-100
+  warning: '#F59E0B', // amber-500
+  warningBg: '#FEF3C7', // amber-100
+  error: '#EF4444', // red-500
+  errorBg: '#FEE2E2', // red-100
+
+  // Common
+  white: '#FFFFFF',
+  black: '#000000',
+} as const;
+
+// Theme mapping
+export const themes = {
+  dark: darkColors,
+  light: lightColors,
+} as const;
+
+// Get colors for a specific theme mode
+export function getColors(mode: ThemeMode) {
+  return themes[mode];
+}
+
+// Default colors export for backward compatibility (static import)
+export const colors = darkColors;
 
 export const typography = {
   // Font families

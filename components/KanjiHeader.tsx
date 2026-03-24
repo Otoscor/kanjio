@@ -3,7 +3,8 @@
  * Provides view mode toggle (graph/list) and search button
  */
 
-import { colors, spacing, touchTarget } from '@/lib/theme';
+import { spacing, touchTarget } from '@/lib/theme';
+import { useThemeColors } from '@/lib/useThemeColors';
 import { useViewModeStore } from '@/stores/viewModeStore';
 import { useRouter } from 'expo-router';
 import { Search } from 'lucide-react-native';
@@ -14,11 +15,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 export function KanjiHeader() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const colors = useThemeColors();
   const viewMode = useViewModeStore((s) => s.viewMode);
   const setViewMode = useViewModeStore((s) => s.setViewMode);
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={[styles.container, { paddingTop: insets.top, backgroundColor: colors.backgroundSecondary }]}>
       <View style={styles.content}>
         {/* Left: Toggle Buttons */}
         <View style={styles.toggleContainer}>
@@ -26,7 +28,8 @@ export function KanjiHeader() {
             <Text
               style={[
                 styles.toggleText,
-                viewMode === 'graph' && styles.toggleTextActive,
+                { color: colors.textSub },
+                viewMode === 'graph' && [styles.toggleTextActive, { color: colors.accent }],
               ]}
             >
               그래프
@@ -36,7 +39,8 @@ export function KanjiHeader() {
             <Text
               style={[
                 styles.toggleText,
-                viewMode === 'list' && styles.toggleTextActive,
+                { color: colors.textSub },
+                viewMode === 'list' && [styles.toggleTextActive, { color: colors.accent }],
               ]}
             >
               리스트
@@ -57,9 +61,7 @@ export function KanjiHeader() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    backgroundColor: colors.backgroundSecondary,
-  },
+  container: {},
   content: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -74,11 +76,9 @@ const styles = StyleSheet.create({
   toggleText: {
     fontSize: 22,
     fontWeight: '400',
-    color: colors.textSub,
   },
   toggleTextActive: {
     fontWeight: '700',
-    color: colors.accent,
   },
   searchButton: {
     padding: spacing.sm,

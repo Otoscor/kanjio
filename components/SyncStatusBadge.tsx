@@ -9,13 +9,15 @@ import { CheckCircle2, AlertCircle, WifiOff, RefreshCw } from 'lucide-react-nati
 import { useProgressStore } from '@/stores/progressStore';
 import { useIsLoggedIn } from '@/stores/authStore';
 import { isCloudEnabled } from '@/lib/config';
-import { colors, typography, spacing, borderRadius } from '@/lib/theme';
+import { typography, spacing, borderRadius } from '@/lib/theme';
+import { useThemeColors } from '@/lib/useThemeColors';
 
 interface SyncStatusBadgeProps {
   variant?: 'default' | 'compact';
 }
 
 export function SyncStatusBadge({ variant = 'default' }: SyncStatusBadgeProps) {
+  const colors = useThemeColors();
   const isLoggedIn = useIsLoggedIn();
   const { syncStatus, hasPendingChanges, syncError } = useProgressStore();
 
@@ -88,7 +90,7 @@ export function SyncStatusBadge({ variant = 'default' }: SyncStatusBadgeProps) {
         {config.label}
       </Text>
       {syncError && variant === 'default' && (
-        <Text style={styles.errorText} numberOfLines={1}>
+        <Text style={[styles.errorText, { color: colors.error }]} numberOfLines={1}>
           {syncError}
         </Text>
       )}
@@ -118,7 +120,6 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: typography.size.caption - 1,
-    color: colors.error,
     marginTop: spacing.xs / 2,
   },
 });

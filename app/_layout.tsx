@@ -1,19 +1,23 @@
 import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
+import { StatusBar } from 'expo-status-bar';
+import { TouchableOpacity } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { ChevronLeft } from 'lucide-react-native';
 import 'react-native-reanimated';
 
-import { useColorScheme } from '@/components/useColorScheme';
+import { spacing } from '@/lib/theme';
+import { useThemeColors } from '@/lib/useThemeColors';
+import { useThemeStore } from '@/stores/themeStore';
 
 export {
-  // Catch any errors thrown by the Layout component.
   ErrorBoundary,
 } from 'expo-router';
 
 export const unstable_settings = {
-  // Ensure that reloading on `/modal` keeps a back button present.
   initialRouteName: '(tabs)',
 };
 
@@ -25,7 +29,6 @@ export default function RootLayout() {
     SpaceMono: require('../assets/fonts/SpaceMono-Regular.ttf'),
   });
 
-  // Expo Router uses Error Boundaries to catch errors in the navigation tree.
   useEffect(() => {
     if (error) throw error;
   }, [error]);
@@ -44,14 +47,75 @@ export default function RootLayout() {
 }
 
 function RootLayoutNav() {
-  const colorScheme = useColorScheme();
+  const colors = useThemeColors();
+  const themeMode = useThemeStore((s) => s.mode);
+
+  // Build dynamic navigation theme
+  const navigationTheme = useMemo(() => {
+    const baseTheme = themeMode === 'dark' ? DarkTheme : DefaultTheme;
+    return {
+      ...baseTheme,
+      colors: {
+        ...baseTheme.colors,
+        primary: colors.accent,
+        background: colors.background,
+        card: colors.backgroundSecondary,
+        text: colors.text,
+        border: colors.divider,
+        notification: colors.accent,
+      },
+    };
+  }, [themeMode, colors]);
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider value={navigationTheme}>
+        <StatusBar style={themeMode === 'dark' ? 'light' : 'dark'} />
+        <Stack>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal' }} />
-      </Stack>
-    </ThemeProvider>
+        <Stack.Screen
+          name="kanji/[character]"
+          options={{
+            headerShown: false,
+            presentation: 'card',
+            animation: 'slide_from_right',
+          }}
+        />
+        <Stack.Screen
+          name="auth/login"
+          options={{
+            headerShown: false,
+            presentation: 'modal',
+            animation: 'slide_from_bottom',
+          }}
+        />
+        <Stack.Screen
+          name="search"
+          options={{
+            headerTitle: '검색',
+            headerStyle: {
+              backgroundColor: colors.backgroundSecondary,
+            },
+            headerTintColor: colors.text,
+            headerShadowVisible: false,
+            animation: 'slide_from_right',
+            headerBackVisible: false,
+            headerLeft: ({ tintColor }) => (
+              <TouchableOpacity
+                onPress={() => router.back()}
+                style={{
+                  paddingLeft: spacing.md,
+                  backgroundColor: 'transparent',
+                }}
+                activeOpacity={0.7}
+              >
+                <ChevronLeft size={24} color={tintColor} />
+              </TouchableOpacity>
+            ),
+          }}
+        />
+        </Stack>
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
